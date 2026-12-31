@@ -18,7 +18,7 @@
     </tr>
     <tr>
         <td>
-            <a href="https://profile.hackthebox.com/profile/01a2cbf4-1743-74dd-9432-07ad47e4fe71">
+            <a href="https://app.hackthebox.eu/profile/169430">
                 <img alt="Hack The Box :: MrBlonde" src="https://www.hackthebox.eu/badge/image/169430" />
             </a>
         </td>
