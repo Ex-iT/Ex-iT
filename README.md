@@ -23,6 +23,8 @@
 <h2>Recent activity</h2>
 
 <pre>
+[+]─[31-12-2026]▶[<a href="https://github.com/Ex-iT/Ex-iT">Ex-iT</a>]
+ └─ <a href="https://github.com/Ex-iT/Ex-iT/pull/3">Merged PR #3: Refactor README generator with modern template and package structure</a>
 [+]─[31-12-2026]▶[<a href="https://github.com/Ex-iT/movie-feed-nuxt">movie-feed-nuxt</a>]
  └─ <a href="https://github.com/Ex-iT/movie-feed-nuxt/pull/11">Merged PR #11: Release dev: performance, PWA/SWR caching, tests, CI, and programme-fetch fixes</a>
 [+]─[31-12-2026]▶[<a href="https://github.com/Ex-iT/P2K2">P2K2</a>]
@@ -51,6 +53,4 @@
  └─ <a href="https://github.com/Ex-iT/P2K2/commit/e1c9568fb913e355a0f232e1d7e99bddbdf95bff">chore: update dependencies and refresh docs</a>
 [+]─[29-09-2026]▶[<a href="https://github.com/Ex-iT/movie-feed-nuxt">movie-feed-nuxt</a>]
  └─ <a href="https://github.com/Ex-iT/movie-feed-nuxt/commit/eab86d32b5f3ed4328b969b6cbc8921ccc78e98d">refactor: replace deep_link payload field with getProgrammeUrl util</a>
-[+]─[29-09-2026]▶[<a href="https://github.com/Ex-iT/movie-feed-nuxt">movie-feed-nuxt</a>]
- └─ <a href="https://github.com/Ex-iT/movie-feed-nuxt/commit/22c2bbe675be6fc568b7bec6035540de5d2e417e">chore: move source PSD out of public assets</a>
 </pre>
