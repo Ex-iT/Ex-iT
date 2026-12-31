@@ -1,13 +1,32 @@
 #!/usr/bin/env python3
 import os
 from pathlib import Path
+import re
 import requests
-from datetime import datetime
+from datetime import datetime, timezone
 
-file_path = Path(__file__).parent.resolve() / "README.md"
+base_dir = Path(__file__).parent.resolve()
+file_path = base_dir / "README.md"
 user = "Ex-iT"
 main_url = "https://github.com"
 api_url = "https://api.github.com"
+
+
+def load_dotenv(path):
+    if not path.exists():
+        return
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+load_dotenv(base_dir / ".env")
 session = requests.Session()
 session.headers.update({"Accept": "application/vnd.github.v3+json"})
 token = os.getenv("GITHUB_TOKEN")
@@ -15,6 +34,8 @@ if token:
     session.headers["Authorization"] = f"Bearer {token}"
 timeout = 15
 params = {"per_page": "15"}
+max_entries = 15
+ignored_repos = {f"{user}/{user}"}
 content = """<table>
     <tr>
         <td>
@@ -52,6 +73,19 @@ content = """<table>
 <pre>"""
 
 
+def parse_timestamp(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def format_entry(timestamp, repo_name, message_html):
+    repo_label = repo_name.replace(f"{user}/", "")
+    repo_url = f"{main_url}/{repo_name}"
+    entry = f"""
+[+]─[{timestamp.strftime("%d-%m-%Y")}]▶[<a href="{repo_url}">{repo_label}</a>]
+ └─ {message_html}"""
+    return timestamp, entry
+
+
 def get_commit_message(repo_name, sha):
     response = session.get(
         f"{api_url}/repos/{repo_name}/commits/{sha}",
@@ -62,23 +96,65 @@ def get_commit_message(repo_name, sha):
     return "New commit"
 
 
+def get_pr_title(repo_name, number):
+    response = session.get(
+        f"{api_url}/repos/{repo_name}/pulls/{number}",
+        timeout=timeout
+    )
+    if response.status_code == 200:
+        return response.json()["title"]
+    return f"Pull request #{number}"
+
+
 def pushMessage(event):
-    created_at = datetime.strptime(event["created_at"], "%Y-%m-%dT%H:%M:%SZ")
-    formatted_date = created_at.strftime("%d-%m-%Y")
+    timestamp = parse_timestamp(event["created_at"])
     repo_name = event["repo"]["name"]
-    repo_label = repo_name.replace(f"{user}/", "")
-    repo_url = f"{main_url}/{repo_name}"
-    head = event["payload"]["head"]
-    commit_url = f"""{main_url}/{repo_name}/commit/{head}"""
-    commit_message = get_commit_message(repo_name, head)
-
+    sha = event["payload"]["head"]
+    commit_message = get_commit_message(repo_name, sha)
     if commit_message.startswith("Merge"):
-        return ""
+        return None
+    message_html = f'<a href="{main_url}/{repo_name}/commit/{sha}">{commit_message}</a>'
+    return format_entry(timestamp, repo_name, message_html)
 
-    payload_text = f"""
-[+]─[{formatted_date}]▶[<a href="{repo_url}">{repo_label}</a>]
- └─ <a href="{commit_url}">{commit_message}</a>"""
-    return payload_text
+
+def pullRequestMessage(event):
+    payload = event["payload"]
+    if payload.get("action") != "merged":
+        return None
+    timestamp = parse_timestamp(event["created_at"])
+    repo_name = event["repo"]["name"]
+    number = payload["number"]
+    title = get_pr_title(repo_name, number)
+    message_html = f'<a href="{main_url}/{repo_name}/pull/{number}">Merged PR #{number}: {title}</a>'
+    return format_entry(timestamp, repo_name, message_html)
+
+
+def get_recent_commits():
+    response = session.get(
+        f"{api_url}/search/commits",
+        params={
+            "q": f"author:{user}",
+            "sort": "committer-date",
+            "order": "desc",
+            "per_page": "30",
+        },
+        timeout=timeout
+    )
+    if response.status_code != 200:
+        return []
+    entries = []
+    for item in response.json().get("items", []):
+        repo_name = item["repository"]["full_name"]
+        if repo_name in ignored_repos:
+            continue
+        message = item["commit"]["message"].split("\n")[0]
+        if message.startswith("Merge"):
+            continue
+        timestamp = parse_timestamp(item["commit"]["committer"]["date"])
+        sha = item["sha"]
+        message_html = f'<a href="{main_url}/{repo_name}/commit/{sha}">{message}</a>'
+        entries.append((sha, repo_name, message, format_entry(timestamp, repo_name, message_html)))
+    return entries
 
 
 if __name__ == "__main__":
@@ -88,13 +164,41 @@ if __name__ == "__main__":
         timeout=timeout
     )
     json_data = response.json()
+    entries = []
+    seen_shas = set()
+    seen_prs = set()
 
-    if not isinstance(json_data, list) or len(json_data) == 0:
+    if isinstance(json_data, list):
+        for event in json_data:
+            if event["type"] == "PushEvent":
+                sha = event["payload"]["head"]
+                entry = pushMessage(event)
+                if entry:
+                    entries.append(entry)
+                    seen_shas.add(sha)
+            elif event["type"] == "PullRequestEvent":
+                entry = pullRequestMessage(event)
+                if entry:
+                    entries.append(entry)
+                    seen_prs.add((event["repo"]["name"], event["payload"]["number"]))
+
+    for sha, repo_name, message, entry in get_recent_commits():
+        if sha in seen_shas:
+            continue
+        if any(
+            repo_name == repo and re.search(rf"\(#{number}\)$", message)
+            for repo, number in seen_prs
+        ):
+            continue
+        entries.append(entry)
+        seen_shas.add(sha)
+
+    if not entries:
         content += f"""
 [-] No public recent activity"""
     else:
-        for event in (event for event in json_data if event["type"] == "PushEvent"):
-            content += pushMessage(event)
+        for _, entry in sorted(entries, key=lambda item: item[0], reverse=True)[:max_entries]:
+            content += entry
 
     content += """
 </pre>"""
