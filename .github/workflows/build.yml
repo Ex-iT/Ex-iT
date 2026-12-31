@@ -9,44 +9,63 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: readme-build
+  cancel-in-progress: false
+
 env:
   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
     - name: Check out repo
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0
 
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
-        python-version: "3.12"
+        python-version: "3.14"
+        cache: pip
+        cache-dependency-path: requirements.txt
 
     - name: Install dependencies
       run: python -m pip install -r requirements.txt
 
-    - name: Generate top languages card
+    - name: Generate top languages card (light)
       uses: stats-organization/github-readme-stats-action@e867442cca6115477f84d4b8c37dc6f340df6dbe # v2.1.1
       with:
         card: top-langs
-        options: username=Ex-iT&layout=compact&theme=algolia
-        path: images/top-langs.svg
+        options: username=Ex-iT&layout=compact&theme=default
+        path: images/top-langs-light.svg
+        token: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Generate top languages card (dark)
+      uses: stats-organization/github-readme-stats-action@e867442cca6115477f84d4b8c37dc6f340df6dbe # v2.1.1
+      with:
+        card: top-langs
+        options: username=Ex-iT&layout=compact&theme=github_dark
+        path: images/top-langs-dark.svg
         token: ${{ secrets.GITHUB_TOKEN }}
 
     - name: Update README
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         python build_readme.py
         cat README.md
 
     - name: Commit and push if anything changed
       run: |
-        git config --global user.email "readme-bot@ex-it.nl"
-        git config --global user.name "README-bot"
-        git diff --quiet || (git add README.md images/top-langs.svg && git commit -m "Updated README")
-        git push
+        git config --local user.email "readme-bot@ex-it.nl"
+        git config --local user.name "README-bot"
+        CHANGED_FILES="README.md images/top-langs-light.svg images/top-langs-dark.svg"
+        if [ -n "$(git status --porcelain -- $CHANGED_FILES)" ]; then
+          git add $CHANGED_FILES
+          git commit -m "Updated README"
+          git pull --rebase origin "${GITHUB_REF_NAME:-main}"
+          git push
+        fi
