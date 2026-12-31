@@ -1,0 +1,2 @@
+# No test or lint tooling is configured for this project.
+# Runtime dependencies are pinned in requirements.txt.
