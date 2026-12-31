@@ -29,7 +29,7 @@ python -m pip install -r requirements.txt
 python build_readme.py
 ```
 
-Set `GITHUB_TOKEN` to a GitHub token to avoid unauthenticated API rate limits. Running `build_readme.py` rewrites `README.md` with live activity data.
+Set `GITHUB_TOKEN` in `.env` (ignored by git; see `.env.example`) or in the environment to avoid unauthenticated API rate limits. The script loads `.env` automatically without overriding existing environment variables. Running `build_readme.py` rewrites `README.md` with live activity data.
 
 ## Conventions and guardrails
 
