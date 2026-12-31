@@ -1,0 +1,9 @@
+[project]
+name = "ex-it-profile-readme"
+version = "1.0.0"
+description = "Generates the Ex-iT GitHub profile README."
+requires-python = ">=3.14"
+dependencies = [
+    "Jinja2==3.1.6",
+    "requests==2.34.2",
+]
